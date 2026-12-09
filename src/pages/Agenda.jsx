@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Nav from '../components/Nav'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { gerarImagemAgenda, nomeArquivoAgenda, tituloData } from '../lib/agendaImagem'
+import { gerarImagemAgenda, gerarImagemVisita, nomeArquivoAgenda, tituloData } from '../lib/agendaImagem'
 import logo from '../assets/logo.png'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -307,18 +307,34 @@ export default function Agenda() {
     carregarVisitas()
   }
 
-  function baixar() {
-    if (!preview) return
+  function baixarBlob(blob, nome) {
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = preview.url
-    a.download = nomeArquivoAgenda(data)
+    a.href = url
+    a.download = nome
     a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  async function compartilhar() {
-    if (!preview) return
-    const file = new File([preview.blob], nomeArquivoAgenda(data), { type: 'image/png' })
+  async function compartilharBlob(blob, nome) {
+    const file = new File([blob], nome, { type: 'image/png' })
     try { await navigator.share({ files: [file], title: 'Agenda técnica' }) } catch (_) { /* cancelado */ }
+  }
+
+  function baixar() {
+    if (preview) baixarBlob(preview.blob, nomeArquivoAgenda(data))
+  }
+  function compartilhar() {
+    if (preview) compartilharBlob(preview.blob, nomeArquivoAgenda(data))
+  }
+
+  // Card de uma visita só
+  async function cardVisita(v, modo) {
+    const blob = await gerarImagemVisita(v, logo)
+    if (!blob) return setErro('Não foi possível gerar o card.')
+    const nome = nomeArquivoAgenda(v.data, v.cliente)
+    if (modo === 'compartilhar') compartilharBlob(blob, nome)
+    else baixarBlob(blob, nome)
   }
   const podeCompartilhar = typeof navigator !== 'undefined' && navigator.canShare &&
     navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] })
@@ -377,7 +393,11 @@ export default function Agenda() {
                       </div>
                       {v.obs && <p style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 8 }}>Obs.: {v.obs}</p>}
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <button onClick={() => cardVisita(v, 'baixar')} style={{ ...btnSt('primary'), padding: '5px 10px', fontSize: 12 }}>Baixar card</button>
+                      {podeCompartilhar && (
+                        <button onClick={() => cardVisita(v, 'compartilhar')} style={{ ...btnSt('secondary'), padding: '5px 10px', fontSize: 12 }}>Compartilhar</button>
+                      )}
                       <button onClick={() => setForm({ ...VAZIO, ...v, responsavel: v.responsavel || '', obs: v.obs || '', tecnicos: v.tecnicos || [] })} style={{ ...btnSt('secondary'), padding: '5px 10px', fontSize: 12 }}>Editar</button>
                       <button onClick={() => excluir(v)} style={{ ...btnSt('danger'), padding: '5px 10px', fontSize: 12 }}>Excluir</button>
                     </div>
@@ -390,7 +410,7 @@ export default function Agenda() {
           {/* Prévia da imagem */}
           <div style={{ position: 'sticky', top: 76 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-              <button onClick={baixar} disabled={!preview} style={{ ...btnSt('primary'), flex: 1, justifyContent: 'center', opacity: preview ? 1 : .4, cursor: preview ? 'pointer' : 'not-allowed' }}>Baixar imagem</button>
+              <button onClick={baixar} disabled={!preview} style={{ ...btnSt('primary'), flex: 1, justifyContent: 'center', opacity: preview ? 1 : .4, cursor: preview ? 'pointer' : 'not-allowed' }}>Baixar dia inteiro</button>
               {podeCompartilhar && (
                 <button onClick={compartilhar} disabled={!preview} style={{ ...btnSt('secondary'), opacity: preview ? 1 : .4 }}>Compartilhar</button>
               )}
