@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/fluxo',       label: 'Fluxo',          icon: '⬡' },
   { to: '/recibo',      label: 'Recibo',         icon: '🧾' },
   { to: '/cfop',        label: 'CFOPs',          icon: '📋' },
+  { to: '/agenda',      label: 'Agenda',         icon: '📅' },
 ]
 
 export default function Nav() {
