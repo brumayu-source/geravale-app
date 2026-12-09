@@ -9,6 +9,7 @@ import Fluxo from './pages/Fluxo'
 import Recibo from './pages/Recibo'
 import CFOP from './pages/CFOP'
 import Agenda from './pages/Agenda'
+import CotacaoOmie from './pages/CotacaoOmie'
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/recibo" element={<ProtectedRoute><Recibo /></ProtectedRoute>} />
         <Route path="/cfop" element={<ProtectedRoute><CFOP /></ProtectedRoute>} />
         <Route path="/agenda" element={<ProtectedRoute><Agenda /></ProtectedRoute>} />
+        <Route path="/cotacao" element={<ProtectedRoute><CotacaoOmie /></ProtectedRoute>} />
         {/* Rotas antigas — mantidas para não quebrar links salvos */}
         <Route path="/clientes/*" element={<Navigate to="/conferidor" replace />} />
         <Route path="/contratos/*" element={<Navigate to="/conferidor" replace />} />
