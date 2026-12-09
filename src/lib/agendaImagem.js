@@ -23,6 +23,14 @@ const C = {
   red: '#B91C1C',
 }
 
+const DIAS_CURTOS = ['DOMINGO', 'SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO']
+
+function dataCurta(iso) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  return `${DIAS_CURTOS[dt.getDay()]} ${d}/${m}`
+}
+
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
 
 export function tituloData(iso) {
@@ -72,7 +80,7 @@ function linhasDaVisita(v) {
 }
 
 // Desenha (ou só mede, se draw=false) e devolve a altura total
-function layout(ctx, data, visitas, logo, draw) {
+function layout(ctx, data, visitas, logo, draw, soCard = false) {
   let y = 0
 
   // ── Cabeçalho ──
@@ -80,6 +88,9 @@ function layout(ctx, data, visitas, logo, draw) {
     ctx.fillStyle = C.yellow
     ctx.fillRect(0, 0, W, 8)
   }
+  if (soCard) {
+    y = 8 + 20
+  } else {
   y = 8 + 26
   if (draw && logo) {
     const h = 30
@@ -96,6 +107,7 @@ function layout(ctx, data, visitas, logo, draw) {
     ctx.fillText(`${tituloData(data)}  ·  ${visitas.length} ${visitas.length === 1 ? 'visita' : 'visitas'}`, PAD, y + 34)
   }
   y += 34 + 20 + 22
+  }
 
   // ── Cards ──
   const valorW = W - PAD * 2 - CARD_PAD * 2 - LABEL_W
@@ -144,11 +156,17 @@ function layout(ctx, data, visitas, logo, draw) {
       ctx.fillStyle = C.yellow
       ctx.fillText(hor, W - PAD - CARD_PAD - horW, cardTop + headerH / 2)
 
-      // cliente (esquerda, corta se for longo)
+      // data (antes do horário) e cliente (esquerda, corta se for longo)
+      const dataTxt = dataCurta(v.data || data) + '  ·  '
+      ctx.font = `bold 17px ${FONT}`
+      const dataW = ctx.measureText(dataTxt).width
+      ctx.fillStyle = C.yellowLt
+      ctx.fillText(dataTxt, W - PAD - CARD_PAD - horW - dataW, cardTop + headerH / 2)
+
       ctx.font = `bold 20px ${FONT}`
       ctx.fillStyle = C.white
       let nome = (v.cliente || '').toUpperCase()
-      const maxNome = W - PAD * 2 - CARD_PAD * 2 - horW - 24
+      const maxNome = W - PAD * 2 - CARD_PAD * 2 - horW - dataW - 16
       while (ctx.measureText(nome).width > maxNome && nome.length > 3) nome = nome.slice(0, -2)
       if (nome !== (v.cliente || '').toUpperCase()) nome = nome.trimEnd() + '…'
       ctx.fillText(nome, PAD + CARD_PAD, cardTop + headerH / 2)
@@ -177,11 +195,18 @@ function layout(ctx, data, visitas, logo, draw) {
 
   // ── Rodapé ──
   y += 4
+  if (soCard && logo) {
+    if (draw) {
+      const h = 22
+      const w = (logo.width / logo.height) * h
+      ctx.drawImage(logo, W - PAD - w, y - 4, w, h)
+    }
+  }
   if (draw) {
     ctx.textBaseline = 'top'
     ctx.font = `12px ${FONT}`
     ctx.fillStyle = C.grayLt
-    ctx.fillText('Gera Vale Kompressoren', PAD, y)
+    ctx.fillText(soCard ? 'Agenda técnica · Gera Vale Kompressoren' : 'Gera Vale Kompressoren', PAD, y)
   }
   y += 12 + PAD
   return y
@@ -208,23 +233,31 @@ function carregarImagem(src) {
 }
 
 // Retorna um Blob PNG da agenda
-export async function gerarImagemAgenda(data, visitas, logoSrc) {
+export async function gerarImagemAgenda(data, visitas, logoSrc, soCard = false) {
   const logo = await carregarImagem(logoSrc)
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
 
-  const altura = layout(ctx, data, visitas, logo, false)
+  const altura = layout(ctx, data, visitas, logo, false, soCard)
   canvas.width = W * SCALE
   canvas.height = Math.ceil(altura * SCALE)
   ctx.scale(SCALE, SCALE)
   ctx.fillStyle = C.bg
   ctx.fillRect(0, 0, W, altura)
-  layout(ctx, data, visitas, logo, true)
+  layout(ctx, data, visitas, logo, true, soCard)
 
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
 }
 
-export function nomeArquivoAgenda(data) {
+// Imagem de uma visita só (um card)
+export function gerarImagemVisita(visita, logoSrc) {
+  return gerarImagemAgenda(visita.data, [visita], logoSrc, true)
+}
+
+export function nomeArquivoAgenda(data, cliente) {
   const [y, m, d] = data.split('-')
-  return `agenda-tecnica-${d}-${m}-${y}.png`
+  const slug = cliente
+    ? '-' + cliente.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    : ''
+  return `agenda-tecnica-${d}-${m}-${y}${slug}.png`
 }
