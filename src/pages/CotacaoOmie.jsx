@@ -133,6 +133,20 @@ export default function CotacaoOmie() {
     setBuscandoCod(false)
   }
 
+  // Remove do catálogo da filial um código que foi adicionado à mão (sem histórico de compra)
+  async function removerCodigo(l) {
+    if (!window.confirm(`Remover ${l.produto_codigo} do catálogo de ${filial.cidade}?`)) return
+    const { error } = await supabase.from('cot_catalogo').delete()
+      .eq('filial_id', filialId).eq('produto_codigo', l.produto_codigo)
+    if (error) return setMsg({ tipo: 'erro', texto: 'Não foi possível remover: ' + error.message })
+    setSel(prev => { const n = { ...prev }; delete n[l.produto_codigo]; return n })
+    // Se o produto não estiver em nenhuma outra filial, sai do cadastro do app também
+    const { count } = await supabase.from('cot_catalogo').select('*', { count: 'exact', head: true }).eq('produto_codigo', l.produto_codigo)
+    if (count === 0) await supabase.from('cot_produtos').delete().eq('codigo', l.produto_codigo)
+    setMsg({ tipo: 'ok', texto: `${l.produto_codigo} removido do catálogo.` })
+    carregarCatalogo(filialId)
+  }
+
   async function alternarSt(l) {
     const novo = !l.produto.tem_st
     await supabase.from('cot_produtos').update({ tem_st: novo }).eq('codigo', l.produto_codigo)
@@ -183,7 +197,7 @@ export default function CotacaoOmie() {
         {/* Cabeçalho */}
         <div style={{ marginBottom: 20, paddingBottom: 18, borderBottom: '1px solid var(--border)' }}>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)' }}>Cotação no Omie</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 4 }}>Escolha a filial, marque os itens e a cotação é criada no Omie sem valores. Os preços são colocados direto no Omie.</p>
+          <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 4 }}>Escolha a filial, marque os itens e a cotação é criada no Omie com preço provisório de R$ 0,01. Os preços reais e qualquer ajuste depois de criada são feitos direto no Omie.</p>
         </div>
 
         {msg && (
@@ -250,7 +264,12 @@ export default function CotacaoOmie() {
                             </button>
                           </td>
                           <td style={{ ...td, fontSize: 12, color: 'var(--text-2)', whiteSpace: 'nowrap' }}>
-                            {l.ultima_venda ? `${dataBR(l.ultima_venda)} · ${num(l.ultima_qtd)} un · ${l.vezes}x` : 'novo'}
+                            {l.ultima_venda ? `${dataBR(l.ultima_venda)} · ${num(l.ultima_qtd)} un · ${l.vezes}x` : (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <Tag cor="yellow">adicionado</Tag>
+                                <button onClick={() => removerCodigo(l)} title="Remover do catálogo" style={{ background: 'none', border: 'none', color: 'var(--red)', fontSize: 12, cursor: 'pointer', padding: 0 }}>Remover</button>
+                              </span>
+                            )}
                           </td>
                           <td style={td}>
                             {on && (
