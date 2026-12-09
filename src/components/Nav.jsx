@@ -10,6 +10,7 @@ const LINKS = [
   { to: '/recibo',      label: 'Recibo',         icon: '🧾' },
   { to: '/cfop',        label: 'CFOPs',          icon: '📋' },
   { to: '/agenda',      label: 'Agenda',         icon: '📅' },
+  { to: '/cotacao',     label: 'Cotação',        icon: '▤' },
 ]
 
 export default function Nav() {
